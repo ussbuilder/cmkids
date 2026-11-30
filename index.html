@@ -736,18 +736,41 @@
             </div>
           </div>
 
-          <!-- Exam Multi-Selector -->
-          <div class="space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Exam Multi-Select Dropdown with Checkboxes -->
+          <div id="scExamDropdownWrapper" class="relative">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. Choose Exams to Include</label>
               <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" onclick="selectAllScoreExams('latest')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Latest Live</button>
                 <button type="button" onclick="selectAllScoreExams('live')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 border border-emerald-200">All Live Exams</button>
-                <button type="button" onclick="selectAllScoreExams('all')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-blue-700 border border-blue-200">Select All Exams</button>
+                <button type="button" onclick="selectAllScoreExams('all')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-blue-700 border border-blue-200">Select All</button>
                 <button type="button" onclick="selectAllScoreExams('none')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-600">Clear</button>
               </div>
             </div>
-            <div id="scExamChecklist" class="flex flex-wrap gap-2 max-h-52 overflow-y-auto p-1"></div>
+
+            <button
+              type="button"
+              id="scExamDropdownBtn"
+              onclick="toggleScoreExamDropdown(event)"
+              class="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 transition"
+            >
+              <span id="scExamDropdownLabel" class="truncate text-left">Select exams...</span>
+              <span class="text-slate-500 shrink-0">▼</span>
+            </button>
+
+            <div
+              id="scExamDropdownMenu"
+              class="hidden absolute left-0 right-0 mt-1.5 z-20 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 space-y-2"
+            >
+              <input
+                type="text"
+                id="scExamDropdownSearch"
+                oninput="renderScoreExamCheckboxes()"
+                placeholder="Filter exams by title or subject..."
+                class="w-full text-xs rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 font-semibold"
+              />
+              <div id="scExamChecklist" class="max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
+            </div>
           </div>
 
           <!-- Filters & Sort -->
