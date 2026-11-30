@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CMKids Scholarship Exam Portal - AKHMUP School Chathrathody</title>
   
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Offline/Slow-Network Hidden Safeguard + Self-Hosted Tailwind CSS -->
+  <style>.hidden { display: none !important; }</style>
+  <script>
+    (function () {
+      var bust = new URLSearchParams(window.location.search).get("v") || Date.now();
+      window.__CMKIDS_BUST = bust;
+      document.write('<link rel="stylesheet" href="tailwind.css?v=' + encodeURIComponent(bust) + '">');
+    })();
+  </script>
   
   <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -112,7 +119,7 @@
         <div class="grid grid-cols-3 gap-3">
           <button type="button" onclick="selectLoginRole('admin')" id="roleCardAdmin" class="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group">
             <span class="text-2xl">🛡️</span>
-            <span class="text-xs font-black tracking-wider text-slate-800 group-hover:text-blue-700">ADMIN</span>
+            <span class="text-xs font-black tracking-wider text-slate-800 group-hover:text-blue-700">COORDINATOR</span>
           </button>
 
           <button type="button" onclick="selectLoginRole('student')" id="roleCardStudent" class="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group">
@@ -172,7 +179,7 @@
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div class="flex items-center space-x-2">
-              <h2 class="text-xl font-black text-slate-900">Admin Control Center</h2>
+              <h2 class="text-xl font-black text-slate-900">Coordinator Control Center</h2>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
                 Active Batch: <span id="activeBatchBadge">2026-27</span>
               </span>
@@ -306,10 +313,31 @@
         </div>
 
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 class="text-base font-bold text-slate-900">Batch Registered Students (<span id="batchStudentsCount">0</span>)</h3>
-              <p class="text-xs text-slate-500">Assign or change mentors anytime. Student test history stays intact across mentor changes.</p>
+              <p class="text-xs text-slate-500">Search by name or admission number, sort by performance or register order, and assign mentors anytime.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                id="batchStudentSearchInput"
+                oninput="renderBatchStudentsTable()"
+                placeholder="Search Name, Adm No, Class, Mentor..."
+                class="text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-semibold sm:w-64"
+              />
+              <select
+                id="batchStudentSortSelect"
+                onchange="renderBatchStudentsTable()"
+                class="text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-bold text-slate-700"
+              >
+                <option value="adm_asc">Sort: Adm No (Low → High)</option>
+                <option value="name_asc">Sort: Name (A → Z)</option>
+                <option value="perf_desc">Sort: Performance (Highest Avg %)</option>
+                <option value="perf_asc">Sort: Performance (Lowest Avg %)</option>
+                <option value="attended_desc">Sort: Most Exams Attended</option>
+                <option value="class_adm">Sort: Class & Adm No</option>
+              </select>
             </div>
           </div>
 
@@ -322,6 +350,7 @@
                   <th class="p-3">Class</th>
                   <th class="p-3">Generated User ID</th>
                   <th class="p-3">Assigned Mentor</th>
+                  <th class="p-3 text-center">Performance</th>
                   <th class="p-3 text-right">Mentor Mapping</th>
                 </tr>
               </thead>
@@ -1012,23 +1041,23 @@
     <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-red-100">
       <div class="flex items-center space-x-2.5 text-red-600">
         <span class="text-xl">🔒</span>
-        <h3 class="text-base font-black text-slate-900">Special Admin Verification</h3>
+        <h3 class="text-base font-black text-slate-900">Special Coordinator Verification</h3>
       </div>
       <p id="deleteTargetSummaryText" class="text-xs text-slate-600 leading-relaxed">
-        Enter the Special Admin Deletion Password to permanently remove this record.
+        Enter the Special Coordinator Deletion Password to permanently remove this record.
       </p>
       <div class="space-y-1.5">
         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Master Deletion Password</label>
         <input 
           type="password" 
           id="specialDeletePasswordInput" 
-          placeholder="Enter special admin password" 
+          placeholder="Enter special coordinator password" 
           class="w-full text-sm rounded-xl border-slate-300 bg-slate-50 border px-3.5 py-2.5 font-mono font-bold text-slate-900 focus:border-red-500 focus:ring-red-500"
         />
         <p class="text-[11px] font-semibold text-slate-400">Reset password locked in Supabase</p>
       </div>
       <div id="deletePasswordError" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold text-center">
-        Incorrect Special Admin Password
+        Incorrect Special Coordinator Password
       </div>
       <div class="flex justify-end space-x-2 pt-2">
         <button type="button" onclick="closeDeletePasswordModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">
