@@ -99,7 +99,8 @@
         const profile = await loadMyProfile(data.user.id);
         if (!profile || profile.role !== selectedLoginRole) {
           await supabaseClient.auth.signOut();
-          const roleDisplay = selectedLoginRole === "admin" ? "coordinator" : selectedLoginRole;
+          const roleNames = { admin: "coordinator", head: "institute head", student: "student", mentor: "mentor" };
+          const roleDisplay = roleNames[selectedLoginRole] || selectedLoginRole;
           showLoginError(profile ? "This account does not belong to the " + roleDisplay + " portal. Choose the correct portal above." : "This login is not set up for the portal yet. Please contact the exam cell.");
           return;
         }
@@ -134,8 +135,9 @@
       selectedLoginRole = null;
       document.getElementById("roleLoginForm").classList.add("hidden");
       document.getElementById("loginPasswordInput").value = "";
-      ["Admin", "Student", "Mentor"].forEach(r => {
-        document.getElementById("roleCard" + r).className = "p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group";
+      ["Admin", "Head", "Student", "Mentor"].forEach(r => {
+        const el = document.getElementById("roleCard" + r);
+        if (el) el.className = "p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group";
       });
       const nudge = document.getElementById("pwdNudge");
       if (nudge) nudge.classList.add("hidden");

@@ -122,20 +122,25 @@
       document.getElementById("loginUserIdInput").value = "";
       document.getElementById("loginPasswordInput").value = "";
 
-      ["Admin", "Student", "Mentor"].forEach(r => {
+      ["Admin", "Head", "Student", "Mentor"].forEach(r => {
         const el = document.getElementById("roleCard" + r);
-        el.className = "p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group";
+        if (el) el.className = "p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group";
       });
 
       const activeCard = document.getElementById("roleCard" + role.charAt(0).toUpperCase() + role.slice(1));
-      activeCard.className = "p-4 rounded-2xl border-2 border-blue-600 bg-blue-50 flex flex-col items-center justify-center space-y-2 shadow-sm transition";
+      if (activeCard) {
+        activeCard.className = role === "head"
+          ? "p-4 rounded-2xl border-2 border-indigo-600 bg-indigo-50 flex flex-col items-center justify-center space-y-2 shadow-sm transition"
+          : "p-4 rounded-2xl border-2 border-blue-600 bg-blue-50 flex flex-col items-center justify-center space-y-2 shadow-sm transition";
+      }
 
       const labelMap = {
-        admin: "Enter Admin User ID",
+        admin: "Enter Coordinator User ID",
+        head: "Enter Institute Head User ID",
         student: "Enter Student User ID",
         mentor: "Enter Mentor User ID"
       };
-      document.getElementById("selectedRolePromptLabel").innerText = labelMap[role];
+      document.getElementById("selectedRolePromptLabel").innerText = labelMap[role] || "Enter User ID";
       document.getElementById("roleLoginForm").classList.remove("hidden");
       document.getElementById("loginUserIdInput").focus();
     }
@@ -145,19 +150,41 @@
       document.getElementById("authView").classList.add("hidden");
       document.getElementById("userSessionBar").classList.remove("hidden");
       document.getElementById("headerUserName").innerText = user.full_name;
-      document.getElementById("headerUserRole").innerText = user.role.toUpperCase();
+      const roleHeaderMap = { admin: "COORDINATOR", head: "INSTITUTE HEAD", student: "STUDENT", mentor: "MENTOR" };
+      document.getElementById("headerUserRole").innerText = roleHeaderMap[user.role] || user.role.toUpperCase();
       showPasswordNudge();
+
+      const coordinatorOnlyBtns = ["tabBtnEnrollment", "tabBtnGenerate", "tabBtnBank", "tabBtnDrafts"];
+      const headOnlyBtns = ["tabBtnHeadDirectory"];
 
       if (user.role === "admin") {
         document.getElementById("adminView").classList.remove("hidden");
+        document.getElementById("controlCenterHeading").innerText = "Coordinator Control Center";
+        document.getElementById("controlCenterSubheading").innerText = "Manage batches, upload school Excel register, assign mentors, and schedule daily mock exams.";
+        document.getElementById("headReadOnlyBadge").classList.add("hidden");
+        coordinatorOnlyBtns.forEach(id => document.getElementById(id)?.classList.remove("hidden"));
+        headOnlyBtns.forEach(id => document.getElementById(id)?.classList.add("hidden"));
+
         refreshBatchDropdowns();
         renderMentorsChips();
+        if (typeof renderHeadsChips === "function") renderHeadsChips();
         renderBatchStudentsTable();
         renderQuestionBank();
         updateAiKeyStatusDisplay();
         renderDrafts();
         document.getElementById("directoryCountBadge").innerText = schoolDirectory.length;
         document.getElementById("repoCount").innerText = questionBank.length;
+        switchAdminTab("enrollment");
+      } else if (user.role === "head") {
+        document.getElementById("adminView").classList.remove("hidden");
+        document.getElementById("controlCenterHeading").innerText = "Institute Head Executive Portal";
+        document.getElementById("controlCenterSubheading").innerText = "View consolidated marklists, school-wide analytics, student performance, and mentor rosters.";
+        document.getElementById("headReadOnlyBadge").classList.remove("hidden");
+        coordinatorOnlyBtns.forEach(id => document.getElementById(id)?.classList.add("hidden"));
+        headOnlyBtns.forEach(id => document.getElementById(id)?.classList.remove("hidden"));
+
+        if (typeof renderLiveExamBanners === "function") renderLiveExamBanners();
+        switchAdminTab("scores");
       } else if (user.role === "student") {
         document.getElementById("studentView").classList.remove("hidden");
         setupStudentDashboard();

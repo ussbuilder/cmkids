@@ -139,7 +139,7 @@
     // Admin analytics tab
     // ------------------------------------------------------------
     function renderAdminAnalytics() {
-      if (!currentUser || currentUser.role !== "admin") return;
+      if (!currentUser || (currentUser.role !== "admin" && currentUser.role !== "head")) return;
       const batchSel = document.getElementById("anBatchSelect");
       const mentorSel = document.getElementById("anMentorSelect");
       const stuSel = document.getElementById("anStudentSelect");

@@ -4,13 +4,19 @@
     // 5. ADMIN: BATCH YEAR, EXCEL DIRECTORY & MENTOR MANAGEMENT
     // ============================================================
     function switchAdminTab(tab) {
+      // Block Institute Head from opening Coordinator-only edit tabs
+      if (currentUser && currentUser.role === "head" && !["scores", "analytics", "headDirectory"].includes(tab)) {
+        tab = "scores";
+      }
+
       const tabs = {
         enrollment: ["adminTabEnrollment", "tabBtnEnrollment"],
         generate: ["adminTabGenerate", "tabBtnGenerate"],
         drafts: ["adminTabDrafts", "tabBtnDrafts"],
         bank: ["adminTabBank", "tabBtnBank"],
         scores: ["adminTabScores", "tabBtnScores"],
-        analytics: ["adminTabAnalytics", "tabBtnAnalytics"]
+        analytics: ["adminTabAnalytics", "tabBtnAnalytics"],
+        headDirectory: ["adminTabHeadDirectory", "tabBtnHeadDirectory"]
       };
       Object.values(tabs).forEach(([paneId, btnId]) => {
         const pEl = document.getElementById(paneId);
@@ -26,6 +32,7 @@
       else if (tab === "drafts") renderDrafts();
       else if (tab === "scores" && typeof initScoresTab === "function") initScoresTab();
       else if (tab === "analytics") renderAdminAnalytics();
+      else if (tab === "headDirectory") initHeadDirectoryTab();
     }
 
     function refreshBatchDropdowns() {
@@ -224,6 +231,176 @@
         `;
         container.appendChild(chip);
       });
+    }
+
+    async function addNewInstituteHead() {
+      const rawName = document.getElementById("newHeadNameInput").value.trim();
+      const headPw = document.getElementById("newHeadPasswordInput").value;
+      if (!rawName) return;
+
+      if (headPw.length < MIN_PASSWORD_LENGTH) {
+        alert(`Set a starting password of at least ${MIN_PASSWORD_LENGTH} characters.`);
+        return;
+      }
+
+      const cleanPrefix = rawName.toLowerCase().replace(/[^a-z0-9]/g, "") || "head";
+      const generatedUserId = `hm_${cleanPrefix}19877`;
+
+      if (allProfiles.some(p => p.login_id === generatedUserId)) {
+        alert(`Institute Head with User ID "${generatedUserId}" already exists.`);
+        return;
+      }
+
+      const newHead = {
+        full_name: rawName,
+        role: "head",
+        login_id: generatedUserId,
+        admission_no: `H_${generatedUserId}`,
+        batch_year: "ALL"
+      };
+
+      if (supabaseClient) {
+        const { data, error } = await supabaseClient.from("profiles").insert([newHead]).select().single();
+        if (error) {
+          alert("Error creating Institute Head: " + error.message);
+          return;
+        }
+        allProfiles.unshift(data);
+        const out = await provisionLogins([data], () => headPw);
+        if (out.failed.length) {
+          alert("Profile saved, but login creation failed: " + out.failed[0].error);
+        }
+        await syncAllFromCloud();
+      } else {
+        newHead.id = "h-" + Date.now();
+        allProfiles.unshift(newHead);
+      }
+
+      document.getElementById("newHeadNameInput").value = "";
+      document.getElementById("newHeadPasswordInput").value = "";
+      renderHeadsChips();
+      alert(`Institute Head "${rawName}" created!\nLogin Portal: INSTITUTE HEAD\nUser ID: ${generatedUserId}\nPassword: the one you typed.`);
+    }
+
+    function renderHeadsChips() {
+      const container = document.getElementById("headsChipList");
+      if (!container) return;
+      container.innerHTML = "";
+      const heads = allProfiles.filter(p => p.role === "head");
+      if (heads.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400">No Institute Head login created yet.</p>`;
+        return;
+      }
+      heads.forEach(h => {
+        const chip = document.createElement("span");
+        chip.className = "inline-flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-950";
+        chip.innerHTML = `
+          <span>🏫 ${escapeHtml(h.full_name)}</span>
+          <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-indigo-200 text-indigo-700">${escapeHtml(h.login_id)}</span>
+          <button type="button" onclick="setMentorPassword('${h.id}')" title="Reset Password" class="text-indigo-700 hover:text-indigo-900">🔑</button>
+          <button type="button" onclick="requestDeleteHead('${h.id}')" title="Delete Institute Head" class="text-red-500 hover:text-red-700 font-black">✕</button>
+        `;
+        container.appendChild(chip);
+      });
+    }
+
+    function requestDeleteHead(headId) {
+      const h = allProfiles.find(p => p.id === headId);
+      if (!h) return;
+      openDeletePasswordModal(
+        `Permanently remove Institute Head login "${escapeHtml(h.full_name)}" (${h.login_id})?`,
+        async () => {
+          if (supabaseClient) {
+            await deleteLogins([headId]);
+            await supabaseClient.from("profiles").delete().eq("id", headId);
+          }
+          await syncAllFromCloud();
+          renderHeadsChips();
+          alert(`Institute Head "${escapeHtml(h.full_name)}" removed.`);
+        }
+      );
+    }
+
+    function initHeadDirectoryTab() {
+      const sel = document.getElementById("headBatchSelect");
+      if (!sel) return;
+      const batches = new Set([activeBatchYear, "2026-27"]);
+      allProfiles.forEach(p => { if (p.role === "student" && p.batch_year) batches.add(p.batch_year); });
+      const prev = sel.value || activeBatchYear;
+      sel.innerHTML = Array.from(batches).sort().reverse()
+        .map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}${b === activeBatchYear ? " (Active)" : ""}</option>`).join("");
+      sel.value = batches.has(prev) ? prev : activeBatchYear;
+      renderHeadDirectoryTab();
+    }
+
+    function renderHeadDirectoryTab() {
+      const batchVal = document.getElementById("headBatchSelect")?.value || activeBatchYear;
+      const query = (document.getElementById("headStudentSearchInput")?.value || "").trim().toLowerCase();
+
+      const mentors = allProfiles.filter(p => p.role === "mentor");
+      const mentorMap = new Map(mentors.map(m => [m.id, m.full_name]));
+      const students = allProfiles.filter(p => p.role === "student" && (p.batch_year || "2026-27") === batchVal);
+      const latestAttempts = latestPerStudentExam(allAttempts);
+
+      // Render Mentors summary cards
+      const mCountEl = document.getElementById("headMentorsCount");
+      const mGrid = document.getElementById("headMentorsGrid");
+      if (mCountEl) mCountEl.innerText = mentors.length;
+      if (mGrid) {
+        mGrid.innerHTML = mentors.length > 0
+          ? mentors.map(m => {
+              const menteeCount = students.filter(s => s.mentor_id === m.id).length;
+              return `<div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div>
+                  <p class="text-sm font-bold text-slate-900">${escapeHtml(m.full_name)}</p>
+                  <p class="text-[11px] font-mono text-slate-500">${escapeHtml(m.login_id)}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 font-bold text-xs">${menteeCount} Mentees</span>
+              </div>`;
+            }).join("")
+          : `<p class="text-xs text-slate-400">No mentors assigned yet.</p>`;
+      }
+
+      // Render Students read-only table
+      const sCountEl = document.getElementById("headStudentsCount");
+      const tbody = document.getElementById("headStudentsTableBody");
+      if (!tbody) return;
+      if (sCountEl) sCountEl.innerText = students.length;
+
+      let filtered = students.map(stu => {
+        const mentorName = stu.mentor_id ? (mentorMap.get(stu.mentor_id) || "Unassigned") : "Unassigned";
+        const mine = latestAttempts.filter(a => a.student_id === stu.id);
+        const avgAcc = mine.length > 0 ? Math.round(avgOf(mine.map(attemptAccuracy))) : null;
+        return { stu, mentorName, attended: mine.length, avgAcc };
+      });
+
+      if (query) {
+        filtered = filtered.filter(({ stu, mentorName }) =>
+          String(stu.admission_no || "").toLowerCase().includes(query) ||
+          String(stu.full_name || "").toLowerCase().includes(query) ||
+          String(stu.class_div || "").toLowerCase().includes(query) ||
+          String(stu.first_language || "").toLowerCase().includes(query) ||
+          mentorName.toLowerCase().includes(query)
+        );
+      }
+
+      filtered.sort((a, b) => String(a.stu.admission_no || "").localeCompare(String(b.stu.admission_no || ""), undefined, { numeric: true }));
+
+      tbody.innerHTML = filtered.length > 0
+        ? filtered.map(({ stu, mentorName, attended, avgAcc }) => `
+            <tr class="hover:bg-slate-50">
+              <td class="p-3 font-mono font-bold">${escapeHtml(stu.admission_no)}</td>
+              <td class="p-3 font-bold text-slate-900">${escapeHtml(stu.full_name)}</td>
+              <td class="p-3">${escapeHtml(stu.class_div || "-")}</td>
+              <td class="p-3">${stu.first_language ? `<span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[10px]">${escapeHtml(stu.first_language)}</span>` : "-"}</td>
+              <td class="p-3">${escapeHtml(mentorName)}</td>
+              <td class="p-3 text-center font-semibold">${attended}</td>
+              <td class="p-3 text-center font-black ${avgAcc !== null && avgAcc >= 60 ? "text-emerald-600" : avgAcc !== null ? "text-amber-700" : "text-slate-400"}">
+                ${avgAcc !== null ? avgAcc + "%" : "No attempts"}
+              </td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="7" class="p-6 text-center text-slate-400">No students match the current filter.</td></tr>`;
     }
 
     function searchSchoolDirectory(query) {
