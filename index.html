@@ -116,10 +116,15 @@
           <p class="text-xs text-slate-500">Choose your category below and enter your assigned User ID.</p>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <button type="button" onclick="selectLoginRole('admin')" id="roleCardAdmin" class="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group">
             <span class="text-2xl">🛡️</span>
             <span class="text-xs font-black tracking-wider text-slate-800 group-hover:text-blue-700">COORDINATOR</span>
+          </button>
+
+          <button type="button" onclick="selectLoginRole('head')" id="roleCardHead" class="p-4 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group">
+            <span class="text-2xl">🏫</span>
+            <span class="text-xs font-black tracking-wider text-slate-800 group-hover:text-indigo-700">INSTITUTE HEAD</span>
           </button>
 
           <button type="button" onclick="selectLoginRole('student')" id="roleCardStudent" class="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50/60 flex flex-col items-center justify-center space-y-2 transition group">
@@ -178,13 +183,16 @@
       <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div class="flex items-center space-x-2">
-              <h2 class="text-xl font-black text-slate-900">Coordinator Control Center</h2>
+            <div class="flex items-center flex-wrap gap-2">
+              <h2 id="controlCenterHeading" class="text-xl font-black text-slate-900">Coordinator Control Center</h2>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
                 Active Batch: <span id="activeBatchBadge">2026-27</span>
               </span>
+              <span id="headReadOnlyBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                Executive Read-Only View
+              </span>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">Manage batches, upload school Excel register, assign mentors, and schedule daily mock exams.</p>
+            <p id="controlCenterSubheading" class="text-xs text-slate-500 mt-0.5">Manage batches, upload school Excel register, assign mentors, and schedule daily mock exams.</p>
           </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -205,6 +213,9 @@
           </button>
           <button onclick="switchAdminTab('analytics')" id="tabBtnAnalytics" class="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
             Analytics
+          </button>
+          <button onclick="switchAdminTab('headDirectory')" id="tabBtnHeadDirectory" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Students & Mentors
           </button>
         </div>
         </div>
@@ -291,6 +302,32 @@
             </div>
           </div>
 
+        </div>
+
+        <!-- Institute Head Login Management (Coordinator Only) -->
+        <div class="bg-white p-6 rounded-2xl border border-indigo-200 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div>
+              <h3 class="text-sm font-black text-indigo-950 uppercase tracking-wider">4. Institute Head (Principal / HM) Login</h3>
+              <p class="text-xs text-slate-500">Create or reset the Headmaster's read-only executive login for Scores, Analytics & Student Directories.</p>
+            </div>
+          </div>
+          <form onsubmit="event.preventDefault(); addNewInstituteHead();" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Principal / HM Name</label>
+              <input type="text" id="newHeadNameInput" placeholder="e.g., Headmaster AKHMUPS" required class="w-full text-sm rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Starting Password (min 6 chars)</label>
+              <input type="text" id="newHeadPasswordInput" placeholder="Starting password" autocomplete="off" required class="w-full text-sm rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-semibold" />
+            </div>
+            <div>
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+                + Create Head Login
+              </button>
+            </div>
+          </form>
+          <div id="headsChipList" class="flex flex-wrap gap-2 pt-1"></div>
         </div>
 
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
@@ -826,6 +863,48 @@
                 <tr><th class="p-2.5">Adm</th><th class="p-2.5">Student</th><th class="p-2.5">Class</th><th class="p-2.5">Mentor</th><th class="p-2.5">Attempts</th><th class="p-2.5">Avg</th><th class="p-2.5">Latest</th><th class="p-2.5">Trend</th><th class="p-2.5 text-right"></th></tr>
               </thead>
               <tbody id="anStudentsTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- INSTITUTE HEAD TAB: READ-ONLY STUDENTS & MENTORS         -->
+      <!-- ======================================================== -->
+      <div id="adminTabHeadDirectory" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-sm font-black text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-2">
+            Assigned Mentors (<span id="headMentorsCount">0</span>)
+          </h3>
+          <div id="headMentorsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Enrolled Students Directory (<span id="headStudentsCount">0</span>)</h3>
+              <p class="text-xs text-slate-500">Read-only school roster showing First Language, assigned Mentor, and overall exam accuracy.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <select id="headBatchSelect" onchange="renderHeadDirectoryTab()" class="text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-bold"></select>
+              <input type="text" id="headStudentSearchInput" oninput="renderHeadDirectoryTab()" placeholder="Search Name, Adm No, Language, Mentor..." class="text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-semibold sm:w-64" />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-600">
+              <thead class="bg-slate-50 text-slate-700 uppercase font-bold border-b border-slate-200">
+                <tr>
+                  <th class="p-3">Adm No.</th>
+                  <th class="p-3">Student Name</th>
+                  <th class="p-3">Class</th>
+                  <th class="p-3">First Language</th>
+                  <th class="p-3">Assigned Mentor</th>
+                  <th class="p-3 text-center">Exams Attended</th>
+                  <th class="p-3 text-center">Overall Avg</th>
+                </tr>
+              </thead>
+              <tbody id="headStudentsTableBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
         </div>

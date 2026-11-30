@@ -444,3 +444,16 @@ input[type="file"]::file-selector-button:hover { background-color: #dbeafe; }
 .bg-purple-100 { background-color: #f3e8ff; }
 .border-purple-200 { border-color: #e9d5ff; }
 .hover\:bg-slate-900:hover { background-color: #0f172a; }
+
+/* Batch 3A Additions: Institute Head Portal Card & Roster */
+.grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bg-indigo-700 { background-color: #4338ca; }
+.bg-indigo-900 { background-color: #312e81; }
+.border-indigo-500 { border-color: #6366f1; }
+.border-indigo-600 { border-color: #4f46e5; }
+.hover\:border-indigo-500:hover { border-color: #6366f1; }
+.group:hover .group-hover\:text-indigo-700 { color: #4338ca; }
+@media (min-width: 640px) {
+  .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
