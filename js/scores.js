@@ -74,29 +74,80 @@ function initScoresTab() {
   renderScoresTable();
 }
 
+function toggleScoreExamDropdown(event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById("scExamDropdownMenu");
+  if (!menu) return;
+  menu.classList.toggle("hidden");
+  if (!menu.classList.contains("hidden")) {
+    const searchEl = document.getElementById("scExamDropdownSearch");
+    if (searchEl) searchEl.focus();
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const wrapper = document.getElementById("scExamDropdownWrapper");
+  const menu = document.getElementById("scExamDropdownMenu");
+  if (wrapper && menu && !wrapper.contains(e.target)) {
+    menu.classList.add("hidden");
+  }
+});
+
+function updateScoreDropdownSummaryLabel() {
+  const labelEl = document.getElementById("scExamDropdownLabel");
+  if (!labelEl) return;
+  const chosen = allExams.filter(e => selectedScoreExamIds.has(e.id));
+  if (chosen.length === 0) {
+    labelEl.innerText = "No exams selected — click to choose exams";
+  } else if (chosen.length === 1) {
+    labelEl.innerText = `1 Exam Selected: ${chosen[0].title} (${chosen[0].subject})`;
+  } else {
+    labelEl.innerText = `${chosen.length} Exams Selected: ${chosen.map(e => e.title).join(", ")}`;
+  }
+}
+
 function renderScoreExamCheckboxes() {
   const container = document.getElementById("scExamChecklist");
+  updateScoreDropdownSummaryLabel();
   if (!container) return;
 
   if (allExams.length === 0) {
-    container.innerHTML = `<p class="text-xs text-slate-400">No exams published yet.</p>`;
+    container.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">No exams published yet.</p>`;
     return;
   }
 
-  container.innerHTML = allExams.map(ex => {
+  const q = (document.getElementById("scExamDropdownSearch")?.value || "").trim().toLowerCase();
+  const filtered = q
+    ? allExams.filter(ex =>
+        String(ex.title || "").toLowerCase().includes(q) ||
+        String(ex.subject || "").toLowerCase().includes(q) ||
+        String(ex.targetLanguage || "").toLowerCase().includes(q)
+      )
+    : allExams;
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">No exams match "${escapeHtml(q)}".</p>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(ex => {
     const checked = selectedScoreExamIds.has(ex.id);
     const langTag = ex.targetLanguage
       ? `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">${escapeHtml(ex.targetLanguage)}</span>`
       : "";
     return `
-      <label class="flex items-center space-x-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition ${
-        checked ? "bg-blue-50 border-blue-500 text-blue-950 font-bold" : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+      <label class="flex items-center justify-between gap-3 px-3 py-2.5 text-xs cursor-pointer hover:bg-slate-50 transition ${
+        checked ? "bg-blue-50/70 font-bold text-blue-950" : "text-slate-700"
       }">
-        <input type="checkbox" value="${ex.id}" ${checked ? "checked" : ""} onchange="toggleScoreExamSelection('${ex.id}', this.checked)" class="rounded text-blue-600" />
-        <span class="truncate max-w-[200px]" title="${escapeHtml(ex.title)}">${escapeHtml(ex.title)}</span>
-        <span class="text-[10px] text-slate-500">(${ex.questions.length}M)</span>
-        ${langTag}
-        ${ex.isActive ? `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black">LIVE</span>` : ""}
+        <span class="flex items-center space-x-2.5 min-w-0">
+          <input type="checkbox" value="${ex.id}" ${checked ? "checked" : ""} onchange="toggleScoreExamSelection('${ex.id}', this.checked)" class="rounded text-blue-600 shrink-0" />
+          <span class="truncate" title="${escapeHtml(ex.title)}">${escapeHtml(ex.title)}</span>
+        </span>
+        <span class="flex items-center space-x-1.5 shrink-0">
+          <span class="text-[11px] text-slate-500">${escapeHtml(ex.subject)} (${ex.questions.length}M)</span>
+          ${langTag}
+          ${ex.isActive ? `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black">LIVE</span>` : ""}
+        </span>
       </label>
     `;
   }).join("");
