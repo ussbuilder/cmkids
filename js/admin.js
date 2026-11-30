@@ -351,18 +351,87 @@
       const tbody = document.getElementById("batchStudentsTableBody");
       tbody.innerHTML = "";
 
-      const batchStudents = allProfiles.filter(
+      const allBatchStudents = allProfiles.filter(
         p => p.role === "student" && (p.batch_year || "2026-27") === selectedBatchFilter
       );
-      document.getElementById("batchStudentsCount").innerText = batchStudents.length;
+      document.getElementById("batchStudentsCount").innerText = allBatchStudents.length;
 
-      if (batchStudents.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">No students enrolled in Batch ${selectedBatchFilter} yet. Use the search bar above to add students.</td></tr>`;
+      if (allBatchStudents.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No students enrolled in Batch ${selectedBatchFilter} yet. Use the search bar above to add students.</td></tr>`;
         return;
       }
 
-      batchStudents.forEach(stu => {
-        const mentor = allProfiles.find(m => m.id === stu.mentor_id);
+      const searchQuery = (document.getElementById("batchStudentSearchInput")?.value || "").trim().toLowerCase();
+      const sortMode = document.getElementById("batchStudentSortSelect")?.value || "adm_asc";
+
+      const mentorMap = new Map(allProfiles.filter(m => m.role === "mentor").map(m => [m.id, m]));
+      const latestAttempts = typeof latestPerStudentExam === "function" ? latestPerStudentExam(allAttempts) : allAttempts;
+
+      // Enrich each student with mentor & performance stats
+      let enriched = allBatchStudents.map(stu => {
+        const mentor = stu.mentor_id ? mentorMap.get(stu.mentor_id) : null;
+        const stuAttempts = latestAttempts.filter(a => a.student_id === stu.id);
+        const attendedCount = stuAttempts.length;
+        const avgAcc = attendedCount > 0
+          ? Math.round(stuAttempts.reduce((sum, a) => sum + (typeof attemptAccuracy === "function" ? attemptAccuracy(a) : Number(a.accuracy || 0)), 0) / attendedCount)
+          : null;
+        return { stu, mentor, attendedCount, avgAcc };
+      });
+
+      // Filter by search query
+      if (searchQuery) {
+        enriched = enriched.filter(({ stu, mentor }) =>
+          String(stu.admission_no || "").toLowerCase().includes(searchQuery) ||
+          String(stu.full_name || "").toLowerCase().includes(searchQuery) ||
+          String(stu.class_div || "").toLowerCase().includes(searchQuery) ||
+          String(stu.login_id || "").toLowerCase().includes(searchQuery) ||
+          String(mentor ? mentor.full_name : "unassigned").toLowerCase().includes(searchQuery)
+        );
+      }
+
+      // Sort by selected criteria
+      enriched.sort((a, b) => {
+        if (sortMode === "name_asc") {
+          return String(a.stu.full_name || "").localeCompare(String(b.stu.full_name || ""));
+        }
+        if (sortMode === "perf_desc") {
+          const av = a.avgAcc === null ? -1 : a.avgAcc;
+          const bv = b.avgAcc === null ? -1 : b.avgAcc;
+          if (bv !== av) return bv - av;
+          return b.attendedCount - a.attendedCount;
+        }
+        if (sortMode === "perf_asc") {
+          const av = a.avgAcc === null ? 999 : a.avgAcc;
+          const bv = b.avgAcc === null ? 999 : b.avgAcc;
+          if (av !== bv) return av - bv;
+          return String(a.stu.admission_no || "").localeCompare(String(b.stu.admission_no || ""), undefined, { numeric: true });
+        }
+        if (sortMode === "attended_desc") {
+          if (b.attendedCount !== a.attendedCount) return b.attendedCount - a.attendedCount;
+          const av = a.avgAcc === null ? -1 : a.avgAcc;
+          const bv = b.avgAcc === null ? -1 : b.avgAcc;
+          return bv - av;
+        }
+        if (sortMode === "class_adm") {
+          const clsCmp = String(a.stu.class_div || "").localeCompare(String(b.stu.class_div || ""), undefined, { numeric: true });
+          if (clsCmp !== 0) return clsCmp;
+          return String(a.stu.admission_no || "").localeCompare(String(b.stu.admission_no || ""), undefined, { numeric: true });
+        }
+        // Default: adm_asc
+        return String(a.stu.admission_no || "").localeCompare(String(b.stu.admission_no || ""), undefined, { numeric: true });
+      });
+
+      if (enriched.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No enrolled students match "${escapeHtml(searchQuery)}".</td></tr>`;
+        return;
+      }
+
+      enriched.forEach(({ stu, mentor, attendedCount, avgAcc }) => {
+        const perfHtml = avgAcc !== null
+          ? `<span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${avgAcc >= 60 ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-700 border border-amber-200"}">${avgAcc}%</span>
+             <span class="block text-[10px] text-slate-400 mt-0.5">${attendedCount} exam(s)</span>`
+          : `<span class="text-[11px] font-semibold text-slate-400">No attempts</span>`;
+
         const tr = document.createElement("tr");
         tr.className = "hover:bg-slate-50";
         tr.innerHTML = `
@@ -376,6 +445,7 @@
               : `<span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold text-[11px]">Unassigned</span>`
             }
           </td>
+          <td class="p-3 text-center whitespace-nowrap">${perfHtml}</td>
           <td class="p-3 text-right space-x-1.5 whitespace-nowrap">
             <button onclick="openAssignMentorModal('${stu.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-blue-700 font-bold text-xs border border-slate-200 transition">
               ${mentor ? "Change Mentor" : "Assign Mentor"}
@@ -452,7 +522,7 @@
       }
 
       if (enteredPass !== cloudDeletePassword) {
-        errBox.innerText = "Incorrect Special Admin Password";
+        errBox.innerText = "Incorrect Special Coordinator Password";
         errBox.classList.remove("hidden");
         return;
       }

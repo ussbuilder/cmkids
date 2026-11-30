@@ -99,7 +99,8 @@
         const profile = await loadMyProfile(data.user.id);
         if (!profile || profile.role !== selectedLoginRole) {
           await supabaseClient.auth.signOut();
-          showLoginError(profile ? "This account does not belong to the " + selectedLoginRole + " portal. Choose the correct portal above." : "This login is not set up for the portal yet. Please contact the exam cell.");
+          const roleDisplay = selectedLoginRole === "admin" ? "coordinator" : selectedLoginRole;
+          showLoginError(profile ? "This account does not belong to the " + roleDisplay + " portal. Choose the correct portal above." : "This login is not set up for the portal yet. Please contact the exam cell.");
           return;
         }
         document.getElementById("loginPasswordInput").value = "";
