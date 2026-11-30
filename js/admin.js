@@ -18,11 +18,17 @@
         analytics: ["adminTabAnalytics", "tabBtnAnalytics"],
         headDirectory: ["adminTabHeadDirectory", "tabBtnHeadDirectory"]
       };
-      Object.values(tabs).forEach(([paneId, btnId]) => {
+      const isHead = currentUser && currentUser.role === "head";
+      const coordinatorOnlyKeys = ["enrollment", "generate", "bank", "drafts"];
+
+      Object.entries(tabs).forEach(([key, [paneId, btnId]]) => {
         const pEl = document.getElementById(paneId);
         const bEl = document.getElementById(btnId);
         if (pEl) pEl.classList.add("hidden");
-        if (bEl) bEl.className = "px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition";
+        if (bEl) {
+          const hideBtn = isHead ? coordinatorOnlyKeys.includes(key) : key === "headDirectory";
+          bEl.className = (hideBtn ? "hidden " : "") + "px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition";
+        }
       });
       const [paneId, btnId] = tabs[tab] || tabs.enrollment;
       document.getElementById(paneId).classList.remove("hidden");
