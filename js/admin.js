@@ -9,11 +9,14 @@
         generate: ["adminTabGenerate", "tabBtnGenerate"],
         drafts: ["adminTabDrafts", "tabBtnDrafts"],
         bank: ["adminTabBank", "tabBtnBank"],
+        scores: ["adminTabScores", "tabBtnScores"],
         analytics: ["adminTabAnalytics", "tabBtnAnalytics"]
       };
       Object.values(tabs).forEach(([paneId, btnId]) => {
-        document.getElementById(paneId).classList.add("hidden");
-        document.getElementById(btnId).className = "px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition";
+        const pEl = document.getElementById(paneId);
+        const bEl = document.getElementById(btnId);
+        if (pEl) pEl.classList.add("hidden");
+        if (bEl) bEl.className = "px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition";
       });
       const [paneId, btnId] = tabs[tab] || tabs.enrollment;
       document.getElementById(paneId).classList.remove("hidden");
@@ -21,6 +24,7 @@
 
       if (tab === "bank") renderQuestionBank();
       else if (tab === "drafts") renderDrafts();
+      else if (tab === "scores" && typeof initScoresTab === "function") initScoresTab();
       else if (tab === "analytics") renderAdminAnalytics();
     }
 
@@ -74,8 +78,9 @@
         || keys.find(k => k !== admKey && /student/.test(norm(k)))
         || keys.find(k => k !== admKey) || keys[1];
       const classKey = keys.find(k => k !== admKey && k !== nameKey && /^(class|div|std|standard|division)/.test(norm(k)))
-        || keys.find(k => k !== admKey && k !== nameKey);
-      return { admKey, nameKey, classKey };
+        || keys.find(k => k !== admKey && k !== nameKey && !/(lang|first|second|medium)/.test(norm(k)));
+      const langKey = keys.find(k => k !== admKey && k !== nameKey && k !== classKey && /(firstlang|1stlang|lang|language)/.test(norm(k))) || null;
+      return { admKey, nameKey, classKey, langKey };
     }
 
     function handleSchoolExcelUpload(event) {
@@ -95,7 +100,7 @@
         }
 
         const detected = detectExcelColumns(Object.keys(rows[0]));
-        if (!confirm(`Detected columns:\n  Admission No -> "${detected.admKey}"\n  Name -> "${detected.nameKey}"\n  Class -> "${detected.classKey || "(none)"}"\n\nImport ${rows.length} rows?`)) {
+        if (!confirm(`Detected columns:\n  Admission No -> "${detected.admKey}"\n  Name -> "${detected.nameKey}"\n  Class -> "${detected.classKey || "(none)"}"\n  First Language -> "${detected.langKey || "(none)"}"\n\nImport ${rows.length} rows?`)) {
           event.target.value = "";
           return;
         }
@@ -103,17 +108,20 @@
         const formattedRows = [];
         rows.forEach(r => {
           const keys = Object.keys(r);
-          const { admKey, nameKey, classKey } = detectExcelColumns(keys);
+          const { admKey, nameKey, classKey, langKey } = detectExcelColumns(keys);
 
           const admVal = String(r[admKey] || "").trim();
           const nameVal = String(r[nameKey] || "").trim();
           const classVal = classKey ? String(r[classKey] || "").trim() : "";
+          const rawLang = langKey ? String(r[langKey] || "").trim() : "";
+          const langVal = typeof normalizeLanguageLabel === "function" ? normalizeLanguageLabel(rawLang) : rawLang;
 
           if (admVal && nameVal) {
             formattedRows.push({
               admission_no: admVal,
               full_name: nameVal,
-              class_div: classVal
+              class_div: classVal,
+              first_language: langVal || null
             });
           }
         });
@@ -250,10 +258,11 @@
         row.className = "p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
         row.innerHTML = `
           <div>
-            <div class="flex items-center space-x-2">
+            <div class="flex items-center flex-wrap gap-1.5">
               <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">${escapeHtml(stu.admission_no)}</span>
               <span class="text-sm font-bold text-slate-900">${escapeHtml(stu.full_name)}</span>
               ${stu.class_div ? `<span class="text-xs text-slate-500">(${escapeHtml(stu.class_div)})</span>` : ""}
+              ${stu.first_language ? `<span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">${escapeHtml(stu.first_language)}</span>` : ""}
             </div>
             <p class="text-[11px] text-slate-500 mt-0.5">Student Login ID: <span class="font-mono font-bold text-blue-700">${generatedId}</span></p>
           </div>
@@ -280,9 +289,10 @@
       if (!dirStudent) return;
       const fullName = dirStudent.full_name;
       const classDiv = dirStudent.class_div || "";
+      const firstLang = dirStudent.first_language || "";
       const mentorSelect = document.getElementById(`dir_mentor_${admNo}`);
       const selectedMentorId = mentorSelect ? mentorSelect.value : null;
-      await createBatchStudentRecord(admNo, fullName, classDiv, selectedMentorId || null);
+      await createBatchStudentRecord(admNo, fullName, classDiv, selectedMentorId || null, firstLang);
       searchSchoolDirectory(document.getElementById("directorySearchInput").value);
     }
 
@@ -291,6 +301,8 @@
       const sel = document.getElementById("manMentorSelect");
       sel.innerHTML = `<option value="">-- Assign Mentor Later --</option>` + 
         mentors.map(m => `<option value="${m.id}">${escapeHtml(m.full_name)} (${escapeHtml(m.login_id)})</option>`).join("");
+      const langSel = document.getElementById("manFirstLanguage");
+      if (langSel) langSel.value = "";
       document.getElementById("manualStudentModal").classList.remove("hidden");
     }
 
@@ -298,16 +310,33 @@
       const admNo = document.getElementById("manAdmNo").value.trim();
       const fullName = document.getElementById("manFullName").value.trim();
       const classDiv = document.getElementById("manClassDiv").value.trim();
+      const firstLang = document.getElementById("manFirstLanguage")?.value || "";
       const mentorId = document.getElementById("manMentorSelect").value || null;
 
-      await createBatchStudentRecord(admNo, fullName, classDiv, mentorId);
+      await createBatchStudentRecord(admNo, fullName, classDiv, mentorId, firstLang);
       document.getElementById("manualStudentModal").classList.add("hidden");
       document.getElementById("manAdmNo").value = "";
       document.getElementById("manFullName").value = "";
       document.getElementById("manClassDiv").value = "";
     }
 
-    async function createBatchStudentRecord(admNo, fullName, classDiv, mentorId) {
+    async function updateStudentFirstLanguage(studentId, newLang) {
+      const stu = allProfiles.find(p => p.id === studentId);
+      if (!stu) return;
+      const cleanLang = newLang ? newLang.trim() : null;
+      stu.first_language = cleanLang;
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from("profiles")
+          .update({ first_language: cleanLang })
+          .eq("id", studentId);
+        if (error) {
+          alert("Could not update First Language: " + error.message);
+        }
+      }
+    }
+
+    async function createBatchStudentRecord(admNo, fullName, classDiv, mentorId, firstLang = "") {
       const generatedUserId = `${admNo.toLowerCase().replace(/\s+/g, "")}s19877`;
 
       if (allProfiles.some(p => p.login_id === generatedUserId)) {
@@ -321,6 +350,7 @@
         admission_no: admNo,
         login_id: generatedUserId,
         class_div: classDiv,
+        first_language: firstLang || null,
         batch_year: selectedBatchFilter,
         mentor_id: mentorId
       };
@@ -357,7 +387,7 @@
       document.getElementById("batchStudentsCount").innerText = allBatchStudents.length;
 
       if (allBatchStudents.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No students enrolled in Batch ${selectedBatchFilter} yet. Use the search bar above to add students.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">No students enrolled in Batch ${selectedBatchFilter} yet. Use the search bar above to add students.</td></tr>`;
         return;
       }
 
@@ -422,11 +452,22 @@
       });
 
       if (enriched.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No enrolled students match "${escapeHtml(searchQuery)}".</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">No enrolled students match "${escapeHtml(searchQuery)}".</td></tr>`;
         return;
       }
 
+      const langOptions = ["", "Malayalam", "Arabic", "Urdu", "Sanskrit", "Kannada", "Tamil"];
+
       enriched.forEach(({ stu, mentor, attendedCount, avgAcc }) => {
+        const currentLang = typeof normalizeLanguageLabel === "function"
+          ? normalizeLanguageLabel(stu.first_language)
+          : (stu.first_language || "");
+        const langSelectHtml = `
+          <select onchange="updateStudentFirstLanguage('${stu.id}', this.value)" class="text-[11px] rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold ${currentLang ? "text-purple-800" : "text-slate-400"}">
+            ${langOptions.map(l => `<option value="${l}" ${currentLang === l ? "selected" : ""}>${l || "-- Not Set --"}</option>`).join("")}
+          </select>
+        `;
+
         const perfHtml = avgAcc !== null
           ? `<span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${avgAcc >= 60 ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-700 border border-amber-200"}">${avgAcc}%</span>
              <span class="block text-[10px] text-slate-400 mt-0.5">${attendedCount} exam(s)</span>`
@@ -438,6 +479,7 @@
           <td class="p-3 font-mono font-bold">${escapeHtml(stu.admission_no)}</td>
           <td class="p-3 font-bold text-slate-900">${escapeHtml(stu.full_name)}</td>
           <td class="p-3">${escapeHtml(stu.class_div || "-")}</td>
+          <td class="p-3">${langSelectHtml}</td>
           <td class="p-3 font-mono font-bold text-blue-700">${escapeHtml(stu.login_id)}</td>
           <td class="p-3">
             ${mentor 

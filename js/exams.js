@@ -3,21 +3,28 @@
     let isPublishingExam = false;
 
     // ------------------------------------------------------------
-    // Live Exam Status Banner (shared by Admin & Mentor dashboards)
+    // Live Exam Status Banner (supports General + per-Language live exams)
     // ------------------------------------------------------------
     function renderLiveExamBanners() {
-      const live = allExams.find(e => e.isActive);
-      const html = live
-        ? `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-             <div class="flex items-center flex-wrap gap-2">
-               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-600 text-white">
-                 <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> LIVE EXAM
-               </span>
-               <span class="text-sm font-black text-slate-900">${escapeHtml(live.title)}</span>
-               <span class="text-xs font-bold px-2 py-0.5 rounded bg-white text-emerald-800 border border-emerald-200">${escapeHtml(live.subject)}</span>
-               <span class="text-xs font-semibold text-slate-600">${live.questions.length} MCQs • ${live.durationMinutes} Mins</span>
-             </div>
-             <p class="text-[11px] font-bold text-emerald-900 shrink-0">Published: ${escapeHtml(fmtDateTime(live.createdAt))}</p>
+      const liveList = allExams.filter(e => e.isActive);
+      const html = liveList.length > 0
+        ? `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+            ${liveList.map(live => `
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center flex-wrap gap-2">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-600 text-white">
+                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> LIVE
+                  </span>
+                  <span class="text-sm font-black text-slate-900">${escapeHtml(live.title)}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded bg-white text-emerald-800 border border-emerald-200">${escapeHtml(live.subject)}</span>
+                  ${live.targetLanguage
+                    ? `<span class="text-xs font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-200">Language: ${escapeHtml(live.targetLanguage)}</span>`
+                    : `<span class="text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">All Students</span>`}
+                  <span class="text-xs font-semibold text-slate-600">${live.questions.length} MCQs • ${live.durationMinutes} Mins</span>
+                </div>
+                <p class="text-[11px] font-bold text-emerald-900 shrink-0">Published: ${escapeHtml(fmtDateTime(live.createdAt))}</p>
+              </div>
+            `).join("")}
            </div>`
         : `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
              <div class="flex items-center gap-2">
@@ -33,28 +40,29 @@
     }
 
     // ------------------------------------------------------------
-    // Publishing (only one live exam; history is kept; prevents duplicates)
+    // Publishing (1 General live exam + 1 live exam per Language batch)
     // ------------------------------------------------------------
-    async function publishExamRecord({ title, subject, duration, points, questions, draftId }) {
+    async function publishExamRecord({ title, subject, targetLanguage = "", duration, points, questions, draftId }) {
       if (isPublishingExam) return false;
       if (!supabaseClient) { alert("Cloud is not connected, so the exam cannot be published."); return false; }
 
-      // Guard 1: Check if this exact draft was already published
+      const cleanTargetLang = String(targetLanguage || "").trim();
+
       if (draftId) {
         const existingDraft = quizDrafts.find(x => x.id === draftId);
         if (existingDraft && existingDraft.last_published_at) {
           const when = fmtDateTime(existingDraft.last_published_at);
-          if (!confirm(`⚠️ This draft ("${title}") was ALREADY published on ${when}.\n\nPublishing it again will create a duplicate exam and students who haven't attended will see it twice as due.\n\nAre you sure you want to publish a duplicate copy?`)) {
+          if (!confirm(`⚠️ This draft ("${title}") was ALREADY published on ${when}.\n\nPublishing it again will create a duplicate exam.\n\nAre you sure you want to publish a duplicate copy?`)) {
             return false;
           }
         }
       }
 
-      // Guard 2: Check if an identical exam is already live right now
       const identicalLive = allExams.find(
         e => e.isActive &&
           String(e.title || "").trim().toLowerCase() === String(title || "").trim().toLowerCase() &&
           e.subject === subject &&
+          (e.targetLanguage || "") === cleanTargetLang &&
           (e.questions || []).length === (questions || []).length
       );
       if (identicalLive) {
@@ -62,10 +70,12 @@
         return false;
       }
 
-      const liveNow = allExams.filter(e => e.isActive);
-      if (liveNow.length > 0) {
-        const names = liveNow.map(e => `"${e.title}"`).join(", ");
-        if (!confirm(`Publishing "${title}" makes ${names} no longer live.\nStudents who have not attempted it yet will still see it as a due exam; everyone else will not. Results stay available to mentors and admin.\n\nContinue?`)) return false;
+      // Only deactivate currently live exams with the SAME target audience (General vs same Language)
+      const sameScopeLive = allExams.filter(e => e.isActive && (e.targetLanguage || "") === cleanTargetLang);
+      if (sameScopeLive.length > 0) {
+        const names = sameScopeLive.map(e => `"${e.title}"`).join(", ");
+        const scopeDesc = cleanTargetLang ? `${cleanTargetLang} language students` : "all students";
+        if (!confirm(`Publishing "${title}" for ${scopeDesc} will replace ${names} as live.\nStudents who haven't attempted it yet will still see it as a due exam.\n\nContinue?`)) return false;
       }
 
       isPublishingExam = true;
@@ -74,6 +84,7 @@
         const { data: newExam, error } = await supabaseClient.from("scheduled_exams").insert([{
           title,
           subject,
+          target_language: cleanTargetLang || null,
           duration_minutes: duration,
           scheduled_at: nowIso,
           summary_points: points,
@@ -82,9 +93,12 @@
         }]).select().single();
         if (error || !newExam) { alert("Could not publish the exam: " + (error ? error.message : "unknown error")); return false; }
 
-        const { error: deactError } = await supabaseClient
-          .from("scheduled_exams").update({ is_active: false }).eq("is_active", true).neq("id", newExam.id);
-        if (deactError) alert("Exam published, but older exams could not be hidden from students: " + deactError.message);
+        let deactQuery = supabaseClient.from("scheduled_exams").update({ is_active: false }).eq("is_active", true).neq("id", newExam.id);
+        if (cleanTargetLang) deactQuery = deactQuery.eq("target_language", cleanTargetLang);
+        else deactQuery = deactQuery.is("target_language", null);
+
+        const { error: deactError } = await deactQuery;
+        if (deactError) alert("Exam published, but older exams in this group could not be archived: " + deactError.message);
 
         if (draftId) {
           await supabaseClient.from("quiz_drafts").update({ last_published_at: nowIso }).eq("id", draftId);
@@ -94,7 +108,8 @@
         renderLiveExamBanners();
         renderQuestionBank();
         renderDrafts();
-        alert(`Exam "${title}" (${duration} mins, ${questions.length} MCQs) published! Students can now attend.`);
+        const audLabel = cleanTargetLang ? `for ${cleanTargetLang} students` : "for all students";
+        alert(`Exam "${title}" (${duration} mins, ${questions.length} MCQs) published ${audLabel}!`);
         return true;
       } finally {
         isPublishingExam = false;
@@ -104,10 +119,16 @@
     async function makeExamLive(examId) {
       const ex = examById(examId);
       if (!ex || !supabaseClient) return;
-      if (!confirm(`Make "${ex.title}" the live exam? Any other live exam will be hidden from students.`)) return;
+      const scopeDesc = ex.targetLanguage ? `${ex.targetLanguage} students` : "all students";
+      if (!confirm(`Make "${ex.title}" live for ${scopeDesc}? Any other live exam in this same group will be archived.`)) return;
       const { error } = await supabaseClient.from("scheduled_exams").update({ is_active: true }).eq("id", examId);
       if (error) { alert("Could not update: " + error.message); return; }
-      await supabaseClient.from("scheduled_exams").update({ is_active: false }).eq("is_active", true).neq("id", examId);
+
+      let deactQuery = supabaseClient.from("scheduled_exams").update({ is_active: false }).eq("is_active", true).neq("id", examId);
+      if (ex.targetLanguage) deactQuery = deactQuery.eq("target_language", ex.targetLanguage);
+      else deactQuery = deactQuery.is("target_language", null);
+      await deactQuery;
+
       await syncAllFromCloud();
       renderLiveExamBanners();
       renderQuestionBank();
@@ -147,9 +168,11 @@
       const points = document.getElementById("editSummaryPoints").value.trim().split("\n").map(l => l.trim()).filter(Boolean);
       const title = document.getElementById("genTopic").value.trim() || currentAdminDraft.topic || `${currentAdminDraft.subject} Quiz`;
       const duration = Math.max(1, parseInt(document.getElementById("genDuration").value) || currentAdminDraft.durationMinutes || 15);
+      const targetLanguage = document.getElementById("genTargetLanguage")?.value || currentAdminDraft.targetLanguage || "";
       const payload = {
         title,
         subject: currentAdminDraft.subject,
+        target_language: targetLanguage || null,
         duration_minutes: duration,
         summary_points: points,
         questions: currentAdminDraft.questions,
@@ -241,12 +264,14 @@
       currentAdminDraft = {
         draftId: d.id,
         subject: d.subject,
+        targetLanguage: d.target_language || "",
         topic: d.title,
         durationMinutes: d.duration_minutes,
         summaryPoints: d.summary_points || [],
         questions: JSON.parse(JSON.stringify(d.questions || []))
       };
       document.getElementById("genSubject").value = d.subject;
+      if (document.getElementById("genTargetLanguage")) document.getElementById("genTargetLanguage").value = d.target_language || "";
       document.getElementById("genTopic").value = d.title;
       document.getElementById("genDuration").value = d.duration_minutes;
       switchAdminTab("generate");
@@ -260,6 +285,7 @@
       await publishExamRecord({
         title: d.title,
         subject: d.subject,
+        targetLanguage: d.target_language || "",
         duration: d.duration_minutes,
         points: d.summary_points || [],
         questions: d.questions,

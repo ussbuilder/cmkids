@@ -68,6 +68,7 @@
           : `<div class="h-9 w-9 rounded-full bg-blue-100 text-blue-800 font-black text-xs flex items-center justify-center shrink-0">${escapeHtml((stu.full_name || "S").charAt(0).toUpperCase())}</div>`;
 
         const metaParts = [];
+        if (stu.first_language) metaParts.push(`🌐 ${escapeHtml(stu.first_language)}`);
         if (stu.parent_name) metaParts.push(`Parent: ${escapeHtml(stu.parent_name)}`);
         if (stu.place) metaParts.push(escapeHtml(stu.place));
         if (stu.whatsapp_no) metaParts.push(`📱 ${escapeHtml(stu.whatsapp_no)}`);
@@ -88,9 +89,11 @@
           </td>
           <td class="p-3">${escapeHtml(targetExam ? targetExam.title : "No Exam Scheduled")}</td>
           <td class="p-3">
-            ${attempt 
-              ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">✓ Attended</span>`
-              : `<span class="px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-bold text-[11px]">✕ Not Attended</span>`
+            ${targetExam && targetExam.targetLanguage && String(stu.first_language || "").trim().toLowerCase() !== String(targetExam.targetLanguage).trim().toLowerCase()
+              ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 font-bold text-[11px]">N/A (${escapeHtml(targetExam.targetLanguage)} only)</span>`
+              : attempt 
+                ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">✓ Attended</span>`
+                : `<span class="px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-bold text-[11px]">✕ Not Attended</span>`
             }
           </td>
           <td class="p-3 font-bold text-slate-900">

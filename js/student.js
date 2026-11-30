@@ -53,19 +53,26 @@
 
     // A student sees only exams they have not attempted yet: the live exam first, then older dues.
     // Once an exam is attended it disappears from their list (no re-attempts).
+    function isExamForCurrentStudent(exam) {
+      if (!exam || !exam.targetLanguage) return true;
+      const stuLang = String(currentUser?.first_language || "").trim().toLowerCase();
+      return stuLang !== "" && stuLang === String(exam.targetLanguage).trim().toLowerCase();
+    }
+
     function studentVisibleExams() {
       if (!currentUser) return [];
       const attempted = new Set(allAttempts.filter(a => a.student_id === currentUser.id).map(a => a.exam_id));
-      const live = allExams.filter(e => e.isActive).slice(0, 1);
+      const eligibleExams = allExams.filter(isExamForCurrentStudent);
+      const live = eligibleExams.filter(e => e.isActive);
       const liveIds = new Set(live.map(e => e.id));
       const enrolledAt = currentUser.created_at ? new Date(currentUser.created_at).getTime() : null;
       const seenKeys = new Set(
-        live.map(e => `${String(e.title || "").trim().toLowerCase()}|${e.subject}|${(e.questions || []).length}`)
+        live.map(e => `${String(e.title || "").trim().toLowerCase()}|${e.subject}|${e.targetLanguage || ""}|${(e.questions || []).length}`)
       );
-      const dues = allExams.filter(e => {
+      const dues = eligibleExams.filter(e => {
         if (liveIds.has(e.id) || attempted.has(e.id)) return false;
         if (enrolledAt !== null && e.createdAt && new Date(e.createdAt).getTime() < enrolledAt) return false;
-        const sig = `${String(e.title || "").trim().toLowerCase()}|${e.subject}|${(e.questions || []).length}`;
+        const sig = `${String(e.title || "").trim().toLowerCase()}|${e.subject}|${e.targetLanguage || ""}|${(e.questions || []).length}`;
         if (seenKeys.has(sig)) return false;
         seenKeys.add(sig);
         return true;
@@ -78,7 +85,7 @@
 
     function updateStudentBanner() {
       if (!currentUser) return;
-      const live = allExams.find(e => e.isActive);
+      const live = allExams.find(e => e.isActive && isExamForCurrentStudent(e));
       const myLive = live ? latestPerStudentExam(allAttempts.filter(a => a.student_id === currentUser.id && a.exam_id === live.id))[0] : null;
       const dueCount = studentVisibleExams().filter(v => !v.isLive).length;
       let text = myLive ? `Live exam score: ${myLive.score} / ${myLive.total_questions}` : (live ? "Live exam: not attempted yet" : "No exam live");

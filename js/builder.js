@@ -520,15 +520,29 @@ Strict Requirements:
       alert(`Updated "${topicTitle}" (${currentAdminDraft.questions.length} MCQs) in Question Bank!`);
     }
 
+    function autoSyncTargetLanguageFromSubject(subject) {
+      const sel = document.getElementById("genTargetLanguage");
+      if (!sel) return;
+      const map = {
+        "Malayalam 1st": "Malayalam",
+        "Arabic": "Arabic",
+        "Urdu": "Urdu",
+        "Sanskrit": "Sanskrit"
+      };
+      sel.value = map[subject] || "";
+    }
+
     async function publishAndScheduleExam() {
       if (!currentAdminDraft || currentAdminDraft.questions.length === 0) return;
       const points = document.getElementById("editSummaryPoints").value.trim().split("\n").filter(Boolean);
       const topicTitle = document.getElementById("genTopic").value.trim() || currentAdminDraft.topic;
       const liveDuration = Math.max(1, parseInt(document.getElementById("genDuration").value) || currentAdminDraft.durationMinutes || 15);
+      const targetLanguage = document.getElementById("genTargetLanguage")?.value || "";
 
       await publishExamRecord({
         title: topicTitle,
         subject: currentAdminDraft.subject,
+        targetLanguage,
         duration: liveDuration,
         points,
         questions: currentAdminDraft.questions,

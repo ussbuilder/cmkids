@@ -21,6 +21,7 @@
           <h4 class="text-base font-black text-slate-900">${escapeHtml(stu.full_name)}</h4>
           <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">Adm ${escapeHtml(stu.admission_no)}</span>
           <span class="text-xs text-slate-500">Class ${escapeHtml(stu.class_div || "-")}</span>
+          ${stu.first_language ? `<span class="text-xs font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800">1st Lang: ${escapeHtml(stu.first_language)}</span>` : ""}
           <span class="text-xs text-slate-500">Batch ${escapeHtml(stu.batch_year || "2026-27")}</span>
           <span class="text-xs text-slate-500">Mentor: ${escapeHtml(mentor ? mentor.full_name : "Unassigned")}</span>
         </div>`;
@@ -43,12 +44,29 @@
       const delta = prevAvg === null ? null : lastAcc - prevAvg;
 
       const subjMap = {};
+      const subjDetailMap = {};
       latestPerExam.forEach(a => {
         const ex = examById(a.exam_id);
         const subj = ex ? ex.subject : "Deleted exam";
         (subjMap[subj] = subjMap[subj] || []).push(attemptAccuracy(a));
+        if (!subjDetailMap[subj]) subjDetailMap[subj] = { attended: 0, scored: 0, max: 0, accs: [] };
+        subjDetailMap[subj].attended += 1;
+        subjDetailMap[subj].scored += Number(a.score || 0);
+        subjDetailMap[subj].max += Number(a.total_questions || 0);
+        subjDetailMap[subj].accs.push(attemptAccuracy(a));
       });
       const subjects = Object.keys(subjMap);
+
+      const subjSummaryRowsHtml = subjects.map(s => {
+        const d = subjDetailMap[s];
+        const avg = Math.round(avgOf(d.accs));
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-bold text-slate-900">${escapeHtml(s)}</td>
+          <td class="p-2.5 text-center">${d.attended}</td>
+          <td class="p-2.5 text-center font-bold">${d.scored} / ${d.max}</td>
+          <td class="p-2.5 text-center font-black ${avg >= 60 ? "text-emerald-600" : "text-amber-700"}">${avg}%</td>
+        </tr>`;
+      }).join("");
 
       const rows = [...attempts].reverse().map(a => {
         const ex = examById(a.exam_id);
@@ -81,6 +99,14 @@
             <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Average by subject</p>
             <div class="relative h-60"><canvas id="${prefix}SubjCanvas"></canvas></div>
           </div>
+        </div>
+        <div class="overflow-x-auto mt-4 border border-slate-200 rounded-xl">
+          <table class="w-full text-left text-xs text-slate-600">
+            <thead class="bg-slate-50 text-slate-700 uppercase font-bold border-b border-slate-200">
+              <tr><th class="p-2.5">Subject / Language</th><th class="p-2.5 text-center">Exams Attended</th><th class="p-2.5 text-center">Total Marks</th><th class="p-2.5 text-center">Average %</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">${subjSummaryRowsHtml}</tbody>
+          </table>
         </div>
         <div class="overflow-x-auto mt-4">
           <table class="w-full text-left text-xs text-slate-600">

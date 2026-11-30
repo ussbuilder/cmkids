@@ -64,13 +64,14 @@
             id: e.id,
             title: e.title,
             subject: e.subject,
+            targetLanguage: e.target_language || "",
             durationMinutes: e.duration_minutes,
             summaryPoints: e.summary_points || [],
             questions: e.questions || [],
             isActive: e.is_active !== false,
             createdAt: e.created_at || e.scheduled_at
           }));
-          scheduledExams = allExams.filter(e => e.isActive).slice(0, 1); // students only ever see the newest live exam
+          scheduledExams = allExams.filter(e => e.isActive);
         }
 
         // 5. Question Bank
