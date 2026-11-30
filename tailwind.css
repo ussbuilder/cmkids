@@ -435,3 +435,12 @@ input[type="file"]::file-selector-button:hover { background-color: #dbeafe; }
   .lg\:col-span-8 { grid-column: span 8 / span 8; }
   .lg\:px-8 { padding-left: 2rem; padding-right: 2rem; }
 }
+
+/* Batch 2 Additions: Language Badges, Truncation & Print */
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.max-w-\[200px\] { max-width: 200px; }
+.text-purple-800 { color: #6b21a8; }
+.bg-purple-50 { background-color: #faf5ff; }
+.bg-purple-100 { background-color: #f3e8ff; }
+.border-purple-200 { border-color: #e9d5ff; }
+.hover\:bg-slate-900:hover { background-color: #0f172a; }

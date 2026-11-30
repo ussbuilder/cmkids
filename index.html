@@ -200,6 +200,9 @@
           <button onclick="switchAdminTab('drafts')" id="tabBtnDrafts" class="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
             Drafts (<span id="draftCount">0</span>)
           </button>
+          <button onclick="switchAdminTab('scores')" id="tabBtnScores" class="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Scores
+          </button>
           <button onclick="switchAdminTab('analytics')" id="tabBtnAnalytics" class="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
             Analytics
           </button>
@@ -255,7 +258,7 @@
                 class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
               />
               <p class="text-[11px] text-slate-500">
-                Upload school Excel (.xlsx / .csv) with columns: <b>Admission No</b>, <b>Name</b>, <b>Class</b>.
+                Upload school Excel (.xlsx / .csv) with columns: <b>Admission No</b>, <b>Name</b>, <b>Class</b>, and optional <b>First Language</b>.
               </p>
               <button onclick="clearSchoolDirectory()" class="text-[11px] font-bold text-red-600 hover:underline pt-1">
                 Clear Temporary School Directory (Keeps Batch Students)
@@ -348,6 +351,7 @@
                   <th class="p-3">Adm No.</th>
                   <th class="p-3">Student Name</th>
                   <th class="p-3">Class</th>
+                  <th class="p-3">First Language</th>
                   <th class="p-3">Generated User ID</th>
                   <th class="p-3">Assigned Mentor</th>
                   <th class="p-3 text-center">Performance</th>
@@ -377,21 +381,35 @@
               </button>
             </div>
 
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Subject</label>
-              <select id="genSubject" class="w-full text-sm rounded-xl border-slate-300 px-3.5 py-2.5 bg-slate-50 border font-medium">
-                <option value="Basic Science">Basic Science (അടിസ്ഥാന ശാസ്ത്രം)</option>
-                <option value="Social Science">Social Science (സാമൂഹ്യശാസ്ത്രം)</option>
-                <option value="Mathematics">Mathematics (ഗണിതം)</option>
-                <option value="Malayalam 1st">Malayalam 1st (മലയാളം ഒന്നാം ഭാഷ)</option>
-                <option value="Malayalam 2nd">Malayalam 2nd (മലയാളം രണ്ടാം ഭാഷ)</option>
-                <option value="English">English</option>
-                <option value="Hindi">Hindi (हिन्दी)</option>
-                <option value="Urdu">Urdu (اردو)</option>
-                <option value="Arabic">Arabic (العربية)</option>
-                <option value="Sanskrit">Sanskrit (संस्कृतम्)</option>
-                <option value="Combined Mock Exam">Combined Mock Exam (All Subjects Mixed)</option>
-              </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Subject</label>
+                <select id="genSubject" onchange="autoSyncTargetLanguageFromSubject(this.value)" class="w-full text-sm rounded-xl border-slate-300 px-3.5 py-2.5 bg-slate-50 border font-medium">
+                  <option value="Basic Science">Basic Science (അടിസ്ഥാന ശാസ്ത്രം)</option>
+                  <option value="Social Science">Social Science (സാമൂഹ്യശാസ്ത്രം)</option>
+                  <option value="Mathematics">Mathematics (ഗണിതം)</option>
+                  <option value="Malayalam 1st">Malayalam 1st (മലയാളം ഒന്നാം ഭാഷ)</option>
+                  <option value="Malayalam 2nd">Malayalam 2nd (മലയാളം രണ്ടാം ഭാഷ)</option>
+                  <option value="English">English</option>
+                  <option value="Hindi">Hindi (हिन्दी)</option>
+                  <option value="Urdu">Urdu (اردو)</option>
+                  <option value="Arabic">Arabic (العربية)</option>
+                  <option value="Sanskrit">Sanskrit (संस्कृतम्)</option>
+                  <option value="Combined Mock Exam">Combined Mock Exam (All Subjects Mixed)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Target Audience</label>
+                <select id="genTargetLanguage" class="w-full text-sm rounded-xl border-slate-300 px-3.5 py-2.5 bg-slate-50 border font-bold text-slate-800">
+                  <option value="">All Students (General Exam)</option>
+                  <option value="Malayalam">Language Batch: Malayalam</option>
+                  <option value="Arabic">Language Batch: Arabic</option>
+                  <option value="Urdu">Language Batch: Urdu</option>
+                  <option value="Sanskrit">Language Batch: Sanskrit</option>
+                  <option value="Kannada">Language Batch: Kannada</option>
+                  <option value="Tamil">Language Batch: Tamil</option>
+                </select>
+              </div>
             </div>
 
             <div class="grid grid-cols-3 gap-3">
@@ -662,7 +680,84 @@
       </div>
 
       <!-- ======================================================== -->
-      <!-- ADMIN TAB 5: ANALYTICS                                   -->
+      <!-- ADMIN TAB 5: CONSOLIDATED SCORES & MARKLIST              -->
+      <!-- ======================================================== -->
+      <div id="adminTabScores" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <h3 class="text-base font-black text-slate-900">Consolidated Student Scores & Marklist</h3>
+              <p class="text-xs text-slate-500">Select one or multiple exams. Unattended eligible exams are marked <b class="text-red-600">AB</b>; non-applicable language exams show <b>N/A</b>.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="exportScoresExcel()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                📥 Export Excel (.xlsx)
+              </button>
+              <button type="button" onclick="printScoresMarklist()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm transition">
+                🖨️ Print / Save PDF
+              </button>
+            </div>
+          </div>
+
+          <!-- Exam Multi-Selector -->
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. Choose Exams to Include</label>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="selectAllScoreExams('latest')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Latest Live</button>
+                <button type="button" onclick="selectAllScoreExams('live')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 border border-emerald-200">All Live Exams</button>
+                <button type="button" onclick="selectAllScoreExams('all')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-blue-700 border border-blue-200">Select All Exams</button>
+                <button type="button" onclick="selectAllScoreExams('none')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-600">Clear</button>
+              </div>
+            </div>
+            <div id="scExamChecklist" class="flex flex-wrap gap-2 max-h-52 overflow-y-auto p-1"></div>
+          </div>
+
+          <!-- Filters & Sort -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-slate-100">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Batch</label>
+              <select id="scBatchSelect" onchange="renderScoresTable()" class="w-full text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-bold"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Mentor</label>
+              <select id="scMentorSelect" onchange="renderScoresTable()" class="w-full text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-bold"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">First Language</label>
+              <select id="scLanguageSelect" onchange="renderScoresTable()" class="w-full text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-bold"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Sort By</label>
+              <select id="scSortSelect" onchange="renderScoresTable()" class="w-full text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-bold">
+                <option value="rank_desc">Rank / Total Marks (High → Low)</option>
+                <option value="marks_asc">Total Marks (Low → High)</option>
+                <option value="pct_desc">Overall Accuracy % (High → Low)</option>
+                <option value="attended_desc">Most Exams Attended</option>
+                <option value="adm_asc">Admission No (Low → High)</option>
+                <option value="name_asc">Student Name (A → Z)</option>
+                <option value="class_adm">Class & Admission No</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Search Student</label>
+              <input type="text" id="scSearchInput" oninput="renderScoresTable()" placeholder="Name, Adm No, Class..." class="w-full text-xs rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-semibold" />
+            </div>
+          </div>
+
+          <div id="scSummaryStrip" class="flex flex-wrap items-center gap-2 text-xs text-slate-600 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200"></div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-left text-xs text-slate-600">
+              <thead id="scTableHead" class="bg-slate-50 text-slate-700 uppercase font-bold border-b border-slate-200"></thead>
+              <tbody id="scTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- ADMIN TAB 6: ANALYTICS                                   -->
       <!-- ======================================================== -->
       <div id="adminTabAnalytics" class="hidden space-y-6">
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-end gap-4">
@@ -1003,9 +1098,23 @@
           <label class="block text-xs font-bold text-slate-700 mb-1">Student Full Name</label>
           <input type="text" id="manFullName" required placeholder="e.g., Fathima Hiba" class="w-full text-sm rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-semibold"/>
         </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Class / Division</label>
-          <input type="text" id="manClassDiv" placeholder="e.g., 7 A" class="w-full text-sm rounded-xl border-slate-300 bg-slate-50 border px-3 py-2"/>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Class / Division</label>
+            <input type="text" id="manClassDiv" placeholder="e.g., 7 A" class="w-full text-sm rounded-xl border-slate-300 bg-slate-50 border px-3 py-2"/>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">First Language</label>
+            <select id="manFirstLanguage" class="w-full text-sm rounded-xl border-slate-300 bg-slate-50 border px-3 py-2 font-semibold">
+              <option value="">-- Not Specified --</option>
+              <option value="Malayalam">Malayalam</option>
+              <option value="Arabic">Arabic</option>
+              <option value="Urdu">Urdu</option>
+              <option value="Sanskrit">Sanskrit</option>
+              <option value="Kannada">Kannada</option>
+              <option value="Tamil">Tamil</option>
+            </select>
+          </div>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Assign Mentor (Optional)</label>
@@ -1206,6 +1315,7 @@
         "js/ai.js",
         "js/student.js",
         "js/mentor.js",
+        "js/scores.js",
         "js/analytics.js"
       ];
       files.forEach(function (src) {
