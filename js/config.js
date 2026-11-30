@@ -5,7 +5,7 @@
     // ============================================================
     const SUPABASE_URL = "https://wrenqngsligwimtzbtpd.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_-whw9evphRGWi5h0gRjSSw_jqWUpCXb";
-    const APP_VERSION = "2026.11.21.2";
+    const APP_VERSION = "2026.11.30.1";
     
     let supabaseClient = null;
     if (window.supabase) {
