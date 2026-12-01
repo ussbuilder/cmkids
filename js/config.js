@@ -3,9 +3,10 @@
     // ============================================================
     // 1. SUPABASE INITIALIZATION
     // ============================================================
-    const SUPABASE_URL = "https://wrenqngsligwimtzbtpd.supabase.co";
+    // Original direct URL (backup): "https://wrenqngsligwimtzbtpd.supabase.co"
+    const SUPABASE_URL = "https://cmkids-proxy.nabeelp-jinan.workers.dev";
     const SUPABASE_ANON_KEY = "sb_publishable_-whw9evphRGWi5h0gRjSSw_jqWUpCXb";
-    const APP_VERSION = "2026.11.30.5";
+    const APP_VERSION = "2026.12.01.1";
     
     let supabaseClient = null;
     if (window.supabase) {
